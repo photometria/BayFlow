@@ -1,0 +1,11 @@
+# maven build output
+target/
+
+# local editor files
+.idea/
+*.iml
+.vscode/
+
+# local environment variables
+.env
+.env.local
