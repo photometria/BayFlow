@@ -1,45 +1,47 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BayFlow · Print queue</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f3ec;color:#202c28;font:16px system-ui}header{background:#213a32;color:#fff;padding:1rem max(5vw,1rem);font-weight:700}main{max-width:850px;margin:8vh auto;padding:0 1rem}h1{font:normal clamp(3rem,8vw,5rem) Georgia;margin:0 0 2rem}form,li{background:white;border:1px solid #bac6bf;padding:1rem}form{display:flex;align-items:end;flex-wrap:wrap;gap:1rem}label{display:grid;gap:.4rem}input,select,button{font:inherit;padding:.6rem}button{background:#215c49;color:white;border:0;cursor:pointer}ol{padding-left:2rem}li{margin:.5rem 0}small{display:block;color:#4c6158}
-</style>
-<header>BayFlow / Makerspace</header><main><h1>Print queue</h1>
-<form id="job"><label>Job name<input name="label" maxlength="100" required></label>
-<label>Material<select name="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></label>
-<button>Submit job</button></form><h2>Waiting jobs</h2><p id="message" role="status"></p><ol id="queue"></ol></main>
-<script>
-const form = document.querySelector('form');
-const message = document.querySelector('#message');
-async function refresh() {
-  try {
-    const response = await fetch('/api/jobs');
-    if (!response.ok) throw new Error();
-    const jobs = await response.json();
-    const rows = jobs.map(job => {
-      const row = document.createElement('li');
-      row.textContent = job.label;
-      const details = document.createElement('small');
-      details.textContent = [job.material, job.status, new Date(job.arrivedAt).toLocaleString()].join(' · ');
-      row.append(details);
-      return row;
-    });
-    document.querySelector('#queue').replaceChildren(...rows);
-    message.textContent = jobs.length ? '' : 'The queue is empty.';
-  } catch { message.textContent = 'Could not load the queue. Refresh to try again.'; }
-}
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const button = form.querySelector('button');
-  button.disabled = true;
-  try {
-    const response = await fetch('/api/jobs', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(Object.fromEntries(new FormData(form)))});
-    if (!response.ok) throw new Error();
-    form.reset();
-    await refresh();
-  } catch { message.textContent = 'Submission could not be confirmed. Check the queue before retrying.'; }
-  finally { button.disabled = false; }
-});
-refresh();
-</script></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BayFlow | Print queue</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f3f3ec; color: #202c28; font: 16px system-ui }
+    header { background: #213a32; color: white; padding: 1rem 5%; font-weight: bold }
+    main { max-width: 850px; margin: 3rem auto; padding: 0 1rem }
+    h1 { font: normal clamp(3rem,8vw,5rem) Georgia; margin: 0 0 2rem }
+    form, li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
+      background: white; padding: 1rem; border: 1px solid #bac6bf; margin-bottom: .5rem }
+    form { align-items: end }
+    label { display: grid; gap: .4rem; min-width: 0 }
+    label:first-child, li div { flex: 1 1 14rem; overflow-wrap: anywhere }
+    input, select, button { min-width: 0; font: inherit; padding: .6rem }
+    button { background: #215c49; color: white; border: 0; cursor: pointer }
+    button:disabled { opacity: .6 }
+    ul { padding: 0 }
+    small { display: block; color: #4c6158; margin-top: .3rem }
+    #message { color: #93361c }
+  </style>
+</head>
+<body>
+<header>BayFlow</header>
+<main>
+  <h1>Print queue</h1>
+  <form>
+    <label>Job name<input name="label" maxlength="100" required pattern=".*\S.*"></label>
+    <label>Material<select name="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></label>
+    <button>Submit job</button>
+  </form>
+  <p id="message" role="status"></p>
+  <h2>Printers</h2>
+  <ul id="printers"></ul>
+  <h2>Waiting jobs</h2>
+  <ul id="waiting"></ul>
+  <details>
+    <summary>Completed jobs</summary>
+    <ul id="completed"></ul>
+  </details>
+</main>
+<script src="queue.js"></script>
+</body>
+</html>

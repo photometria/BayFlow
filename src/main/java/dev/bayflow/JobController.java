@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -12,9 +13,39 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/jobs")
 public class JobController {
     public record Submission(String label, String material) {}
-    public record Job(long id, String label, String material, String status, OffsetDateTime arrivedAt) {}
+    public record Job(long id, String label, String material, String status,
+                      OffsetDateTime arrivedAt, Integer printerId) {}
 
     private final JdbcClient db;
+
+    @PostMapping("/{id}/start")
+    public Job start(@PathVariable long id, @RequestParam int printerId) {
+        if (printerId != 1 && printerId != 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown printer");
+        }
+        try {
+            return db.sql("""
+                    UPDATE print_jobs SET status = 'RUNNING', printer_id = ?
+                    WHERE id = ? AND status = 'WAITING'
+                    RETURNING *
+                    """)
+                .param(printerId).param(id).query(Job.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Job unavailable"));
+        } catch (DuplicateKeyException busy) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Printer in use", busy);
+        }
+    }
+
+    @PostMapping("/{id}/finish")
+    public Job finish(@PathVariable long id) {
+        return db.sql("""
+                UPDATE print_jobs SET status = 'DONE'
+                WHERE id = ? AND status = 'RUNNING'
+                RETURNING *
+                """)
+            .param(id).query(Job.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Job is not running"));
+    }
 
     public JobController(JdbcClient db) {
         this.db = db;
